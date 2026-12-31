@@ -76,7 +76,7 @@ img.rc{max-width:100%;border-radius:10px}
     finally { clearTimeout(timer); }
   }
   async function send(u, p, a, d) {
-    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 25000);
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), a === 'ai' ? 90000 : 25000);
     let text;
     try { text = await (await fetch(SERVER, { method: 'POST', body: JSON.stringify({ u, p, a, d }), signal: stop.signal })).text(); }
     catch (e) { throw { offline: true, why: await why(stop.signal.aborted) }; }
