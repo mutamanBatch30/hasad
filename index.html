@@ -64,11 +64,18 @@ img.rc{max-width:100%;border-radius:10px}
     if (!b) { b = document.createElement('div'); b.id = 'net'; b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:8;background:#e9b44c;color:#2a1630;text-align:center;font-size:13px'; document.body.appendChild(b); }
     b.textContent = t;
   };
+  async function why(slow) {
+    if (slow) return 'السيرفر اتأخر في الرد، جرب تاني';
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
+    try { await fetch(SERVER, { mode: 'no-cors', cache: 'no-store', signal: stop.signal }); return 'النت شغال لكن السيرفر رافض: راجع النشر في Apps Script'; }
+    catch (e) { return 'ما قادر أوصل قوقل: راجع النت'; }
+    finally { clearTimeout(timer); }
+  }
   async function send(u, p, a, d) {
     const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 25000);
     let text;
     try { text = await (await fetch(SERVER, { method: 'POST', body: JSON.stringify({ u, p, a, d }), signal: stop.signal })).text(); }
-    catch (e) { throw { offline: true }; }
+    catch (e) { throw { offline: true, why: await why(stop.signal.aborted) }; }
     finally { clearTimeout(timer); }
     let out;
     try { out = JSON.parse(text); } catch (e) { throw new Error('السيرفر ما محدّث: الصق Code.gs الجديد واعمل New version'); }
@@ -104,11 +111,11 @@ img.rc{max-width:100%;border-radius:10px}
         if (known && e.message.includes('ما صح')) { localStorage.removeItem('me'); localStorage.removeItem('auth:' + u); return location.reload(); }
         return no(e);
       }
-      banner('ما في نت، دي آخر نسخة محفوظة');
-      if (d.fresh) return no(new Error('ما في نت'));
+      banner(e.why + '. دي آخر نسخة محفوظة');
+      if (d.fresh) return no(new Error(e.why));
       if (cached) return;
       const k = 'c:' + u + ':' + (d.owner || u), c = known && load(k);
-      if (!c || (a !== 'add' && a !== 'chat' && a !== 'tick' && a !== 'sendList')) return no(new Error('دي محتاجة نت'));
+      if (!c || (a !== 'add' && a !== 'chat' && a !== 'tick' && a !== 'sendList')) return no(new Error(e.why));
       save('queue', (load('queue') || []).concat({ u, p, a, d }));
       const row = { id: d.cid, kind: a === 'chat' ? 'chat' : d.kind, name: d.name, amount: Number(d.amount) || 0, repeat: a === 'chat' ? u : d.repeat || '', owner: c.owner, date: Date.now(), img: false };
       if (a === 'sendList') c.rows.forEach(r => { if (r.kind === 'todo' && r.repeat === 'open') r.repeat = 'sent'; });
