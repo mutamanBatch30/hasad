@@ -42,6 +42,7 @@ header{position:relative}
 @keyframes spin{to{transform:rotate(360deg)}}
 #fab{position:fixed;left:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;width:auto;margin:0;padding:12px 18px;border-radius:99px;background:var(--main);border:2px solid var(--gold);box-shadow:0 6px 18px #0004}
 body.hasfab main{padding-bottom:160px}
+.toast{position:fixed;top:10px;left:10px;right:10px;z-index:10;background:var(--main);color:#fff;border:2px solid var(--gold);border-radius:14px;padding:12px;box-shadow:0 6px 18px #0004}
 #msg{color:#b3362b;text-align:center;min-height:20px}
 img.rc{max-width:100%;border-radius:10px}
 </style>
@@ -106,8 +107,8 @@ img.rc{max-width:100%;border-radius:10px}
       await flush();
       const r = await send(u, p, a, d);
       banner('');
-      if (!['test', 'ai'].includes(a)) save(key, r);
-      if (!read && !['test', 'ai'].includes(a)) { save('c:' + u + ':' + r.owner, r); save('auth:' + u, a === 'myPin' ? d.pin : p); }
+      if (!['test', 'ai', 'ping', 'tgStart', 'tgCheck', 'tgOff'].includes(a)) save(key, r);
+      if (!read && !['test', 'ai', 'ping', 'tgStart', 'tgCheck', 'tgOff'].includes(a)) { save('c:' + u + ':' + r.owner, r); save('auth:' + u, a === 'myPin' ? d.pin : p); }
       if (!cached || d.fresh || JSON.stringify(cached) !== JSON.stringify(r)) ok(r);
     } catch (e) {
       if (!e.offline) {
@@ -198,7 +199,7 @@ function tick() {
 function call(action, d, done) {
   $('msg').textContent = 'اصبري شوية…';
   google.script.run
-    .withSuccessHandler(r => { $('msg').textContent = ''; if (action === 'img' || action === 'bg' || action === 'ai') return done(r); D = r; owner = r.owner; if (keep) store('me', {u: who, p: action === 'myPin' ? d.pin : pin}); if (!tab) tab = r.mom ? 'asks' : 'needs'; draw(); if (done) done(); })
+    .withSuccessHandler(r => { $('msg').textContent = ''; if (['img', 'bg', 'ai', 'tgStart', 'tgCheck', 'tgOff'].includes(action)) return done(r); D = r; owner = r.owner; if (keep) store('me', {u: who, p: action === 'myPin' ? d.pin : pin}); if (!tab) tab = r.mom ? 'asks' : 'needs'; draw(); if (done) done(); })
     .withFailureHandler(e => $('msg').textContent = e.message.replace('Error: ', ''))
     .api(who, pin, action, Object.assign({owner: owner}, d));
 }
@@ -229,6 +230,18 @@ const photo = id => `<small>صورة إشعار التحويل (لو في)</smal
 const amountForm = (kinds) => `<div class="card" id="form"><select id="kind">${kinds}</select><input id="name" placeholder="شنو؟"><input id="amount" type="number" inputmode="numeric" placeholder="كم؟">${photo('pic')}${btn('save', edit ? 'احفظ التصليح' : 'احفظ')}</div>`;
 
 let wsel = '';
+const GIRLS = ['إكرام', 'أبرار'];
+const g = (m, f) => GIRLS.includes(who) ? f : m;
+const kidHelp = () => [
+  ['📝 لستتي', g('اكتب', 'اكتبي') + ' الحاجة وسعرها و' + g('اضغط', 'اضغطي') + ' «ضيف للستة»، وبعدها «أرسل لأمي». بعد ما توافق و' + g('تشتري، اكتب', 'تشتري، اكتبي') + ' السعر و' + g('اضغط', 'اضغطي') + ' «اشتريتها».'],
+  ['👛 قروشي', g('سجّل', 'سجّلي') + ' القروش الجاتك والصرفتها، و' + g('شوف', 'شوفي') + ' الفضل معاك كم.'],
+  ['🤝 يدك اليمين', g('اسأل', 'اسألي') + ' عن قروشك. بيشوف حسابك إنت بس. داير نت، وممكن يغلط.'],
+  ['🏦 بنكك', g('احفظ', 'احفظي') + ' صور إشعارات تحويلاتك. ما بتحوّل قروش، وما بتغيّر رصيدك.'],
+  ['📊 التقرير', 'دخلك وصرفك في الأسبوع أو الشهر، وأكتر حاجات صرفت فيها.'],
+  ['💌 رسائل', 'رسالة خاصة بينك وبين أمك.'],
+  ['☕ اللمة', 'ونسة العيلة كلها.'],
+  ['🔔 الإشعارات', 'من «المزيد»: ' + g('اربط', 'اربطي') + ' تلغرام عشان تجيك الإشعارات والتطبيق مقفول.']
+];
 const HELP = {
   ai: ['🤝 يدك اليمين', 'مساعد ذكي: أسأليه عن قروشك أو دوسي على سؤال جاهز. داير نت، وممكن يغلط، فراجعي الأرقام من التقرير.'],
   bank: ['🏦 بنكك', 'احفظي صورة إشعار أي تحويل. إشعارات لستات العيال بتتحفظ هنا براها.'],
@@ -272,29 +285,30 @@ function report() {
   const lines = (title, list) => '<div class="card"><b>' + title + '</b>' + (list.map(x => `<div>${esc(x[0])}: ${n(x[1])}</div>`).join('') || '<small>ما في</small>') + '</div>';
   return '<h2>التقرير 📊</h2><div class="acts">' + btn('span', 'الأسبوع', '7', span === 7 ? '' : 'soft') + btn('span', 'الشهر', '30', span === 30 ? '' : 'soft') + '</div>' +
     '<div class="card">دخل ' + n(sum(mine.filter(r => r.kind === 'money'))) + '<br>طلع ' + n(sum(out)) + '</div>' +
-    lines('طلع من ياتو محفظة', group(out, r => names[r.repeat] || 'العامة')) +
-    lines('أكتر حاجات صرفتي فيها', group(out, r => r.name).slice(0, 5)) +
-    lines('العيال استلموا', group(L.filter(r => r.owner !== who && r.kind === 'money'), r => r.owner));
+    (D.mom ? lines('طلع من ياتو محفظة', group(out, r => names[r.repeat] || 'العامة')) : '') +
+    lines('أكتر حاجات ' + (D.mom ? 'صرفتي' : g('صرفت', 'صرفتي')) + ' فيها', group(out, r => r.name).slice(0, 5)) +
+    (D.mom ? lines('العيال استلموا', group(L.filter(r => r.owner !== who && r.kind === 'money'), r => r.owner)) : '');
 }
 function bank() {
   const list = D.ledger.filter(r => r.kind === 'bank' || r.img).reverse();
-  return '<h2>بنكك والتحويلات 🏦</h2><div class="card"><select id="bdir"><option value="out">حوّلت</option><option value="in">جاني تحويل</option></select><input id="bname" placeholder="لمنو / من منو؟"><input id="bamt" type="number" inputmode="numeric" placeholder="كم؟">' + photo('bpic') + btn('bsave', 'احفظي الإشعار') + '</div>' +
-    (list.map(r => card((r.kind === 'bank' ? (r.repeat === 'in' ? '⬇️ من ' : '⬆️ لي ') + r.name : '⬆️ لي ' + r.owner) + ': ' + n(r.amount), day(r),
-      (r.img ? btn('img', 'شوفي الإشعار 🧾', r.id, 'soft') : '') + (r.kind === 'bank' ? btn('del', 'امسحي', r.id, 'soft') : ''))).join('') || card('لسه ما في تحويلات'));
+  return '<h2>بنكك والتحويلات 🏦</h2><div class="card"><select id="bdir"><option value="out">حوّلت</option><option value="in">جاني تحويل</option></select><input id="bname" placeholder="لمنو / من منو؟"><input id="bamt" type="number" inputmode="numeric" placeholder="كم؟">' + photo('bpic') + btn('bsave', D.mom ? 'احفظي الإشعار' : g('احفظ', 'احفظي') + ' الإشعار') + '</div>' +
+    (list.map(r => card((r.kind === 'bank' ? (r.repeat === 'in' ? '⬇️ من ' : '⬆️ لي ') + r.name : D.mom ? '⬆️ لي ' + r.owner : r.kind === 'money' ? '⬇️ من أمي' : '🧾 ' + r.name) + ': ' + n(r.amount), day(r),
+      (r.img ? btn('img', (D.mom ? 'شوفي' : g('شوف', 'شوفي')) + ' الإشعار 🧾', r.id, 'soft') : '') + (r.kind === 'bank' ? btn('del', D.mom ? 'امسحي' : g('امسح', 'امسحي'), r.id, 'soft') : ''))).join('') || card('لسه ما في تحويلات'));
 }
 function assistant() {
-  return '<h2>يدك اليمين 🤝</h2><div class="card">' + ['لخصي لي الأسبوع دا', 'صرفت في شنو كتير؟', 'رتبي لي ميزانية الأسبوع'].map(q => btn('ai', q, q, 'soft')).join('') +
-    '<input id="q" placeholder="أسأليني…">' + btn('ai', 'أسألي') + '</div>' + (aiText ? '<div class="card" style="white-space:pre-line">' + esc(aiText) + '</div>' : '');
+  return '<h2>يدك اليمين 🤝</h2><div class="card">' + (D.mom ? ['لخصي لي الأسبوع دا', 'صرفت في شنو كتير؟', 'رتبي لي ميزانية الأسبوع'] : ['فضل معاي كم؟', 'صرفت في شنو كتير؟', g('ساعدني أرتب مصروف الأسبوع', 'ساعديني أرتب مصروف الأسبوع')]).map(q => btn('ai', q, q, 'soft')).join('') +
+    '<input id="q" placeholder="' + (D.mom ? 'أسأليني…' : g('أسألني…', 'أسأليني…')) + '">' + btn('ai', D.mom ? 'أسألي' : g('أسأل', 'أسألي')) + '</div>' + (aiText ? '<div class="card" style="white-space:pre-line">' + esc(aiText) + '</div>' : '');
 }
 function views() {
   if (tab === 'report') return report();
   if (tab === 'bank') return bank();
   if (tab === 'ai') return assistant();
   if (tab === 'more') {
-    const [i, m] = [D.mom ? ['ai','bank','report','help','talk','dad','din'] : ['dad','budget','din'].concat(D.boss ? ['admin'] : []), {ai:'🤝 يدك اليمين', bank:'🏦 بنكك', report:'📊 التقرير', help:'❓ كيف بشتغل؟', dad: D.mom ? '🤍 أحبابنا' : '🤲 ركن الوالد', talk:'💌 رسائل', needs:'📝 لستتي', budget:'🧺 المصاريف الثابتة', din:'📿 ديني', admin:'⚙️ لوحة التحكم', asks:'🔔 طلبات العيال', kids:'👨‍👩‍👧‍👦 العيال'}];
-    return '<div class="grid">' + i.map(k => btn('tab', m[k], k, 'soft')).join('') + '</div><div class="card">🔔 الإشعارات<small>اكتب إيميلك، والإشعارات بتجيك في Gmail</small><input id="email" type="email" dir="ltr" value="' + esc(D.email) + '">' + btn('mailOn', 'شغّل الإشعارات') + (D.email ? btn('mailOff', 'وقّف', '', 'soft') : '') + '</div>' + btn('logout', 'خروج من الحساب', '', 'soft');
+    const [i, m] = [D.mom ? ['ai','bank','report','help','talk','dad','din'] : ['ai','bank','report','help','dad','budget','din'].concat(D.boss ? ['admin'] : []), {ai:'🤝 يدك اليمين', bank:'🏦 بنكك', report:'📊 التقرير', help:'❓ كيف بشتغل؟', dad: D.mom ? '🤍 أحبابنا' : '🤲 ركن الوالد', talk:'💌 رسائل', needs:'📝 لستتي', budget:'🧺 المصاريف الثابتة', din:'📿 ديني', admin:'⚙️ لوحة التحكم', asks:'🔔 طلبات العيال', kids:'👨‍👩‍👧‍👦 العيال'}];
+    return '<div class="grid">' + i.map(k => btn('tab', m[k], k, 'soft')).join('') + '</div><div class="card">🔔 الإشعارات<small>اكتب إيميلك، والإشعارات بتجيك في Gmail</small><input id="email" type="email" dir="ltr" value="' + esc(D.email) + '">' + btn('mailOn', 'شغّل الإشعارات') + (D.email ? btn('mailOff', 'وقّف', '', 'soft') : '') + '</div>' +
+      '<div class="card">📲 إشعارات تلغرام<small>بتجيك بصوت حتى والتطبيق مقفول</small>' + (tgInfo ? '<div class="card">افتح تلغرام، فتّش عن <b dir="ltr">@' + esc(tgInfo.bot) + '</b>، اضغط Start، وبعدها رسّل ليهو الرمز دا: <span class="big" dir="ltr">' + esc(tgInfo.code) + '</span></div>' + btn('tgCheck', 'تأكيد') : btn('tgStart', 'اربط تلغرام')) + btn('tgOff', 'وقّف', '', 'soft') + '</div>' + btn('logout', 'خروج من الحساب', '', 'soft');
   }
-  if (tab === 'help') return '<h2>كيف بشتغل؟</h2>' + Object.values(HELP).map(h => card(h[0], h[1])).join('') + card('📶 بدون نت', 'التطبيق بيفتح ويوريك آخر حاجة محفوظة. التحويل والموافقة دايرين نت.');
+  if (tab === 'help') return '<h2>كيف بشتغل؟</h2>' + (D.mom ? Object.values(HELP) : kidHelp()).map(h => card(h[0], h[1])).join('') + card('📶 بدون نت', 'التطبيق بيفتح ويوريك آخر حاجة محفوظة. التحويل والموافقة دايرين نت.');
   if (tab === 'dad' && D.mom) return '<h2>أحبابنا في القلب 🤍</h2><div class="card">أبوك وأبو العيال، سيرتهم الطيبة باقية فيك وفي عيالك. دعوة منك ليهم هدية حلوة.</div>' +
     D.dad.map(id => `<div class="card"><img class="rc" data-dad="${esc(id)}" alt="صورة من صور الأحباب">${btn('del', 'امسحي الصورة', id, 'soft')}</div>`).join('') +
     '<div class="card quran">اللَّهُمَّ اغْفِرْ لَهُمَا وَارْحَمْهُمَا، وَأَكْرِمْ نُزُلَهُمَا، وَاجْعَلِ الْجَنَّةَ دَارَهُمَا</div><div class="card quran">قُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُنْ لَهُ كُفُوًا أَحَدٌ<small>سورة الإخلاص</small></div>' +
@@ -354,6 +368,39 @@ function views() {
     D.kids.map(k => card(k.name, 'الفضل ' + n(k.bal), btn('open', 'عدّل حاجاتو', k.name) + (k.name === 'مؤتمن' || k.name === 'ست الكل' ? '' : btn('delUser', 'امسحو', k.name, 'soft')))).join('');
 }
 
+let tgInfo = null, audio = null;
+document.addEventListener('pointerdown', () => {
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch (e) {}
+});
+function beep() {
+  if (!audio) return;
+  [0, .18].forEach((at, i) => {
+    const o = audio.createOscillator(), v = audio.createGain(), t = audio.currentTime + at;
+    o.frequency.value = i ? 1175 : 880;
+    v.gain.setValueAtTime(.3, t); v.gain.exponentialRampToValueAtTime(.001, t + .35);
+    o.connect(v); v.connect(audio.destination); o.start(t); o.stop(t + .35);
+  });
+}
+function ping(inbox) {
+  if (!who || !inbox) return;
+  let seen = null;
+  try { seen = localStorage.getItem('seen:' + who); } catch (e) {}
+  const last = inbox.length ? inbox[inbox.length - 1].t : 0;
+  if (seen !== null && last <= Number(seen)) return;
+  try { localStorage.setItem('seen:' + who, last); } catch (e) {}
+  if (seen === null) return;
+  const fresh = inbox.filter(x => x.t > Number(seen));
+  const box = document.createElement('div');
+  box.className = 'toast';
+  box.textContent = '🔔 ' + fresh.map(x => x.m).join(' • ');
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 8000);
+  beep();
+}
+setInterval(() => {
+  if (D && !document.hidden) google.script.run.withSuccessHandler(r => ping(r.inbox)).api(who, pin, 'ping', {});
+}, 20000);
+
 function draw() {
   if (!D) {
     $('view').innerHTML = '<div class="card"><h2>إنت منو؟</h2><div class="grid">' + ['ست الكل','مؤتمن','إكرام','أبرار','محمد'].map(x => btn('name', x, x, 'soft')).join('') + '</div><input id="who" placeholder="الاسم"><input id="pin" type="password" placeholder="كلمة السر"><label class="pick"><input type="checkbox" id="keep" checked><span>تذكّرني في الجهاز دا</span></label>' + btn('login', 'أدخل') + '</div>';
@@ -361,12 +408,13 @@ function draw() {
   }
   const all = {ai:'🤝|المساعد', bank:'🏦|بنكك', report:'📊|التقرير', help:'❓|الشرح', dad: D.mom ? '🤍|أحبابنا' : '🤲|ركن الوالد', asks:'🔔|الطلبات', kids:'👨‍👩‍👧‍👦|العيال', money:'👛|' + (D.mom ? 'ركني' : 'قروشي'), talk:'💌|رسائل', needs:'📝|لستتي', budget:'🧺|الثابتة', lamma:'☕|اللمة', din:'📿|ديني', admin:'⚙️|التحكم'};
   const main = D.mom ? ['asks','kids','money','lamma'] : ['needs','money','talk','lamma'];
-  const rest = Object.keys(all).filter(k => !main.includes(k) && (D.mom ? !['needs','budget','admin'].includes(k) : !['asks','kids','help','ai','bank','report'].includes(k) && (D.boss || k !== 'admin')));
+  const rest = Object.keys(all).filter(k => !main.includes(k) && (D.mom ? !['needs','budget','admin'].includes(k) : !['asks','kids'].includes(k) && (D.boss || k !== 'admin')));
   const item = (k, on) => { const [i, t] = (all[k] || '☰|المزيد').split('|'); return btn('tab', `<i>${i}</i>${t}${k === 'asks' && new Set(D.todos.map(r => r.owner)).size ? ' (' + new Set(D.todos.map(r => r.owner)).size + ')' : ''}`, k, on ? 'on' : ''); };
   $('nav').innerHTML = main.map(k => item(k, k === tab)).join('') + item('more', tab === 'more' || rest.includes(tab));
   const today = new Date().toLocaleDateString('en-CA');
   look();
-  $('fab').hidden = !(D.mom && tab !== 'ai');
+  ping(D.inbox);
+  $('fab').hidden = tab === 'ai';
   document.body.classList.toggle('hasfab', !$('fab').hidden);
   $('view').innerHTML = (D.ann ? card('📢 ' + D.ann) : '') + of('remind').filter(r => r.repeat <= today).map(r => card('⏰ ما تنسى: ' + r.name)).join('') + (tab === 'needs' || tab === 'asks' ? btn('tab', D.mom ? '🤍 دعوة لأحبابك' : '🤲 ادعوا للوالد بالرحمة', 'dad', 'soft') : '') + (D.mom && HELP[tab] ? '<div class="card"><small>💡 ' + HELP[tab][1] + '</small></div>' : '') + views();
   loadDad();
@@ -441,6 +489,9 @@ document.addEventListener('click', ev => {
   if (a === 'addDad') shrink($('dadpic'), img => img ? call('addDad', {img, who: $('dadwho') ? $('dadwho').value : ''}) : $('msg').textContent = 'اختار صورة أول');
   if (a === 'mailOn' && need('email')) call('myMail', {email: v('email')}, () => $('msg').textContent = 'حفظنا ✅ شوف إيميلك');
   if (a === 'mailOff') call('myMail', {email: ''});
+  if (a === 'tgStart') call('tgStart', {}, r => { if (r.code) tgInfo = r; draw(); $('msg').textContent = r.msg || ''; });
+  if (a === 'tgCheck') call('tgCheck', {}, r => { if ((r.msg || '').startsWith('اتربط')) tgInfo = null; draw(); $('msg').textContent = r.msg || ''; });
+  if (a === 'tgOff') call('tgOff', {}, r => { tgInfo = null; draw(); $('msg').textContent = r.msg || ''; });
   if (a === 'chat' && need('ctext')) call('chat', {name: v('ctext')});
   if (a === 'look') call('look', {theme: v('theme'), ann: v('ann')});
   if (a === 'setBg') shrink($('bgpic'), img => img ? call('setBg', {img}) : $('msg').textContent = 'اختار صورة أول');
