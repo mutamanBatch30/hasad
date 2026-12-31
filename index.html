@@ -40,6 +40,8 @@ header{position:relative}
 #ref{position:absolute;top:14px;left:14px;width:44px;height:44px;padding:0;border-radius:50%;background:#fff2;font-size:20px}
 #ref.spin{animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+#fab{position:fixed;left:14px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:5;width:auto;margin:0;padding:12px 18px;border-radius:99px;background:var(--main);border:2px solid var(--gold);box-shadow:0 6px 18px #0004}
+body.hasfab main{padding-bottom:160px}
 #msg{color:#b3362b;text-align:center;min-height:20px}
 img.rc{max-width:100%;border-radius:10px}
 </style>
@@ -53,6 +55,7 @@ img.rc{max-width:100%;border-radius:10px}
 <div id="view"></div>
 </main>
 <nav id="nav"></nav>
+<button id="fab" data-a="tab" data-id="ai" hidden>🤝 يدك اليمين</button>
 <script>
 (function () {
    const SERVER = 'https://script.google.com/macros/s/AKfycbw46kJ0qcxBSCkQN5lFpKK7yFVdLr3MFnWrsrYW2cHTPB2m4zQw3Ct0Ff48DnkDfV1D/exec';
@@ -363,6 +366,8 @@ function draw() {
   $('nav').innerHTML = main.map(k => item(k, k === tab)).join('') + item('more', tab === 'more' || rest.includes(tab));
   const today = new Date().toLocaleDateString('en-CA');
   look();
+  $('fab').hidden = !(D.mom && tab !== 'ai');
+  document.body.classList.toggle('hasfab', !$('fab').hidden);
   $('view').innerHTML = (D.ann ? card('📢 ' + D.ann) : '') + of('remind').filter(r => r.repeat <= today).map(r => card('⏰ ما تنسى: ' + r.name)).join('') + (tab === 'needs' || tab === 'asks' ? btn('tab', D.mom ? '🤍 دعوة لأحبابك' : '🤲 ادعوا للوالد بالرحمة', 'dad', 'soft') : '') + (D.mom && HELP[tab] ? '<div class="card"><small>💡 ' + HELP[tab][1] + '</small></div>' : '') + views();
   loadDad();
 }
